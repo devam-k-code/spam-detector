@@ -1,3 +1,6 @@
+import subprocess
+import sys
+
 import numpy as np
 import pytest
 
@@ -40,6 +43,16 @@ def test_obvious_messages(detector):
                 "are we still on for lunch tomorrow?"]
     assert list(detector.is_spam(messages)) == [True, False]
     assert "MONEY" in detector.reasons(messages[0])
+
+
+def test_check_until_empty_line():
+    messages = ("are we still on for lunch tomorrow?\n"
+                "URGENT! You have won a £1000 prize, call 09061701461 to claim\n"
+                "\nsee you later\n")
+    output = subprocess.check_output([sys.executable, "check.py"], input=messages, text=True)
+    assert output.count("(score ") == 2
+    assert output.index("Not spam (score ") < output.index("Spam (score ")
+    assert "Because of:" in output
 
 
 def test_modern_messages(detector):

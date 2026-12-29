@@ -44,7 +44,7 @@ Repeats matter too. Spammers send the same message many times with a different p
 - `model.py` has the detector. It swaps every link, price and number for a word like LINK or MONEY, then uses logistic regression on the words, word pairs and pieces of words. The pieces help with typos like "prescripiton"
 - The limit for calling something spam is set so about 1 in 500 normal messages gets flagged. Losing a real message is worse than seeing one spam
 - `evaluate.py` runs the tests above. Every message is tested by a model that never saw it
-- `check.py` checks one message
+- `check.py` checks messages you type
 
 ## Running it
 
@@ -62,6 +62,8 @@ Check a message:
 ```
 python check.py "your package is on hold, pay here"
 ```
+
+To check several messages, run `python check.py`. It trains once, then asks for one message at a time. Press Enter on an empty line to stop.
 
 Get the numbers above (takes about 20 seconds):
 
