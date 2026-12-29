@@ -1,0 +1,64 @@
+# tests the detector and prints the numbers in the README
+import numpy as np
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.model_selection import StratifiedGroupKFold
+from sklearn.naive_bayes import MultinomialNB
+from sklearn.pipeline import make_pipeline
+
+from data import group_similar, load, load_real
+from model import SpamDetector
+
+SPAM_WORDS = {"free", "win", "won", "prize", "claim", "urgent", "txt", "cash"}
+
+
+def show(name, is_spam, flagged):
+    caught = flagged[is_spam].mean()
+    false_alarms = flagged[~is_spam].mean()
+    print(f"{name:32} caught {caught:6.1%}   false alarms {false_alarms:6.2%}")
+
+
+def test_real(texts, is_spam, extra_texts, extra_is_spam):
+    # split into 5 parts, test on each part after training on the other 4
+    word_list = np.array([bool(SPAM_WORDS & set(text.lower().split())) for text in texts])
+    bayes = np.zeros(len(texts), dtype=bool)
+    detector = np.zeros(len(texts), dtype=bool)
+    split = StratifiedGroupKFold(5, shuffle=True, random_state=1)
+    for train, test in split.split(texts, is_spam, group_similar(texts)):
+        simple = make_pipeline(TfidfVectorizer(), MultinomialNB(alpha=0.1))
+        bayes[test] = simple.fit(texts[train], is_spam[train]).predict(texts[test])
+        train_texts = np.append(texts[train], extra_texts)
+        train_is_spam = np.append(is_spam[train], extra_is_spam)
+        detector[test] = SpamDetector().fit(train_texts, train_is_spam).is_spam(texts[test])
+    return word_list, bayes, detector
+
+
+def main():
+    texts, is_spam = load_real()
+    extra = load("made_up.tsv")
+    print(f"{len(texts)} real messages, {is_spam.sum()} spam")
+    word_list, bayes, detector = test_real(texts, is_spam, *extra)
+    show("Word list", is_spam, word_list)
+    show("Naive Bayes", is_spam, bayes)
+    show("This detector", is_spam, detector)
+
+    print("\nSome spam it missed:")
+    for text in texts[is_spam & ~detector][:8]:
+        print("  " + text[:100])
+    print("\nNormal messages it flagged:")
+    for text in texts[~is_spam & detector]:
+        print("  " + text[:100])
+
+    new_texts, new_is_spam = load("modern_test.tsv")
+    print(f"\n{len(new_texts)} made-up modern messages, {new_is_spam.sum()} spam")
+    for name, files in (("2011 messages only", ["sms.tsv"]),
+                        ("+ newer real scams", ["sms.tsv", "newer.tsv"]),
+                        ("+ made-up examples", ["sms.tsv", "newer.tsv", "made_up.tsv"])):
+        flagged = SpamDetector().fit(*load(*files)).is_spam(new_texts)
+        show(name, new_is_spam, flagged)
+    print("\nWrong with everything added:")
+    for text in new_texts[flagged != new_is_spam]:
+        print("  " + text[:100])
+
+
+if __name__ == "__main__":
+    main()

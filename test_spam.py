@@ -1,0 +1,49 @@
+import numpy as np
+import pytest
+
+from data import group_similar, load, load_real
+from model import SpamDetector, clean
+
+
+@pytest.fixture(scope="module")
+def detector():
+    return SpamDetector().fit(*load("sms.tsv", "newer.tsv", "made_up.tsv"))
+
+
+def test_clean():
+    assert clean("Win £500 at http://a.com/x").split() == ["win", "MONEY", "at", "LINK"]
+    assert clean("call 09061701461 by 5").split() == ["call", "LONGNUMBER", "by", "NUMBER"]
+
+
+def test_repeats_are_removed():
+    texts, is_spam = load_real()
+    assert len(texts) == len(is_spam) == len({" ".join(t.lower().split()) for t in texts})
+
+
+def test_copies_with_a_new_number_are_grouped():
+    groups = group_similar([
+        "You won a prize, call 09061701461 now",
+        "You won a prize, call 08712345678 now",
+        "see you at lunch",
+    ])
+    assert groups[0] == groups[1] != groups[2]
+
+
+def test_made_up_training_messages_are_not_in_the_test():
+    train, test = load("made_up.tsv")[0], load("modern_test.tsv")[0]
+    groups = group_similar(np.append(train, test))
+    assert not set(groups[:len(train)]) & set(groups[len(train):])
+
+
+def test_obvious_messages(detector):
+    messages = ["URGENT! You have won a £1000 prize, call 09061701461 to claim",
+                "are we still on for lunch tomorrow?"]
+    assert list(detector.is_spam(messages)) == [True, False]
+    assert "MONEY" in detector.reasons(messages[0])
+
+
+def test_modern_messages(detector):
+    texts, is_spam = load("modern_test.tsv")
+    flagged = detector.is_spam(texts)
+    assert flagged[is_spam].mean() >= 0.75
+    assert flagged[~is_spam].mean() <= 0.05
