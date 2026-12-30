@@ -7,6 +7,7 @@ This code is a spam detector for text messages. You give it a message, and it sa
 ```
 $ python check.py "URGENT! You have won a £1000 prize, call 09061701461 to claim"
 Spam (score 1.00, limit 0.69)
+Likely scam: prize
 Because of: a long number, an amount of money, won
 ```
 
@@ -44,7 +45,7 @@ Repeats matter too. Spammers send the same message many times with a different p
 - `model.py` has the detector. It swaps every link, price and number for a word like LINK or MONEY, then uses logistic regression on the words, word pairs and pieces of words. The pieces help with typos like "prescripiton"
 - The limit for calling something spam is set so about 1 in 500 normal messages gets flagged. Losing a real message is worse than seeing one spam
 - `evaluate.py` runs the tests above. Every message is tested by a model that never saw it
-- `check.py` checks messages you type
+- `check.py` checks messages you type. For spam, it guesses the scam type from word lists. It shows the first match and leaves the type out if no words match.
 
 ## Running it
 

@@ -63,6 +63,24 @@ def test_check_just_below_limit(monkeypatch, capsys):
     assert "Not sure (score 0.65, limit 0.70)" in capsys.readouterr().out
 
 
+def test_check_scam_types(monkeypatch, capsys):
+    detector = SpamDetector()
+    detector.limit = 0.70
+    monkeypatch.setattr(SpamDetector, "fit", lambda self, texts, labels: detector)
+    monkeypatch.setattr(detector, "score", lambda texts: [0.95])
+    monkeypatch.setattr(detector, "reasons", lambda text: ["a link"])
+    messages = iter(["Parcel on hold", "BANK alert", "You won!", "Job offer",
+                     "Hi mum, new number", "View this video", ""])
+    monkeypatch.setattr("builtins.input", lambda prompt: next(messages))
+    monkeypatch.setattr(sys, "argv", ["check.py"])
+    runpy.run_path("check.py")
+    lines = capsys.readouterr().out.splitlines()
+    assert [line for line in lines if line.startswith("Likely scam:")] == [
+        "Likely scam: delivery", "Likely scam: bank", "Likely scam: prize",
+        "Likely scam: job", "Likely scam: family member",
+    ]
+
+
 def test_check_until_empty_line():
     messages = ("are we still on for lunch tomorrow?\n"
                 "URGENT! You have won a £1000 prize, call 09061701461 to claim\n"
