@@ -86,6 +86,24 @@ def test_scan(tmp_path, monkeypatch, capsys):
     assert capsys.readouterr().out == "0.95  claim £500\n0.81  free gift\nSpam: 2\n"
 
 
+def test_training_sizes(monkeypatch, capsys):
+    def fit(self, texts, labels):
+        self.size = len(texts)
+        return self
+
+    monkeypatch.setattr(SpamDetector, "fit", fit)
+    monkeypatch.setattr(SpamDetector, "is_spam", lambda self, texts: np.full(len(texts), self.size >= 2500))
+    runpy.run_path("evaluate.py", run_name="__main__")
+    output = capsys.readouterr().out.split("Training messages per fold:\n")[1]
+    rows = [" ".join(line.split()) for line in output.splitlines()[:4]]
+    assert rows == [
+        "500 caught 0.0% false alarms 0.00%",
+        "1000 caught 0.0% false alarms 0.00%",
+        "2500 caught 100.0% false alarms 100.00%",
+        "All training messages caught 100.0% false alarms 100.00%",
+    ]
+
+
 def test_modern_messages(detector):
     texts, is_spam = load("modern_test.tsv")
     flagged = detector.is_spam(texts)
