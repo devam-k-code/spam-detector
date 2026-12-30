@@ -43,7 +43,14 @@ def test_obvious_messages(detector):
     messages = ["URGENT! You have won a £1000 prize, call 09061701461 to claim",
                 "are we still on for lunch tomorrow?"]
     assert list(detector.is_spam(messages)) == [True, False]
-    assert "MONEY" in detector.reasons(messages[0])
+    assert "an amount of money" in detector.reasons(messages[0])
+
+
+def test_readable_reasons(detector):
+    assert detector.reasons("https://example.com") == ["a link"]
+    reasons = detector.reasons("URGENT! You have won a £1000 prize, call 09061701461 to claim")
+    assert reasons.count("a long number") == 1
+    assert "LONGNUMBER" not in " ".join(reasons)
 
 
 def test_check_just_below_limit(monkeypatch, capsys):

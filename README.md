@@ -7,7 +7,7 @@ This code is a spam detector for text messages. You give it a message, and it sa
 ```
 $ python check.py "URGENT! You have won a £1000 prize, call 09061701461 to claim"
 Spam (score 1.00, limit 0.69)
-Because of: LONGNUMBER, MONEY, call LONGNUMBER, won
+Because of: a long number, an amount of money, won
 ```
 
 ## Results

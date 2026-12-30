@@ -50,7 +50,21 @@ class SpamDetector:
         names = words.get_feature_names_out()
         in_text = words.transform([text]).toarray()[0]
         push = in_text * self.model[-1].coef_[0][:len(names)]
-        return [names[i] for i in np.argsort(-push)[:4] if push[i] > 0]
+        labels = {"LINK": "a link", "MONEY": "an amount of money",
+                  "LONGNUMBER": "a long number"}
+        reasons = []
+        for i in np.argsort(-push)[:4]:
+            if push[i] <= 0:
+                break
+            reason = names[i]
+            # "call LONGNUMBER" and "LONGNUMBER" mean the same thing here
+            for word in reason.split():
+                if word in labels:
+                    reason = labels[word]
+                    break
+            if reason not in reasons:
+                reasons.append(reason)
+        return reasons
 
 
 def find_limit(texts, is_spam):
