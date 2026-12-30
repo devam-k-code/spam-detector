@@ -66,6 +66,19 @@ def test_check_until_empty_line():
     assert "Because of:" in output
 
 
+def test_scan(tmp_path, monkeypatch, capsys):
+    path = tmp_path / "messages.txt"
+    path.write_text("free gift\nsee you later\n\nclaim £500\n", encoding="utf-8")
+    scores = {"free gift": 0.81, "see you later": 0.70, "claim £500": 0.95}
+    detector = SpamDetector()
+    detector.limit = 0.70
+    monkeypatch.setattr(SpamDetector, "fit", lambda self, texts, labels: detector)
+    monkeypatch.setattr(detector, "score", lambda texts: [scores[t] for t in texts])
+    monkeypatch.setattr(sys, "argv", ["scan.py", str(path)])
+    runpy.run_path("scan.py")
+    assert capsys.readouterr().out == "0.95  claim £500\n0.81  free gift\nSpam: 2\n"
+
+
 def test_modern_messages(detector):
     texts, is_spam = load("modern_test.tsv")
     flagged = detector.is_spam(texts)
