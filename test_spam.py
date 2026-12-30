@@ -1,3 +1,4 @@
+import runpy
 import subprocess
 import sys
 
@@ -43,6 +44,16 @@ def test_obvious_messages(detector):
                 "are we still on for lunch tomorrow?"]
     assert list(detector.is_spam(messages)) == [True, False]
     assert "MONEY" in detector.reasons(messages[0])
+
+
+def test_check_just_below_limit(monkeypatch, capsys):
+    detector = SpamDetector()
+    detector.limit = 0.70
+    monkeypatch.setattr(SpamDetector, "fit", lambda self, texts, labels: detector)
+    monkeypatch.setattr(detector, "score", lambda texts: [0.65])
+    monkeypatch.setattr(sys, "argv", ["check.py", "your package is on hold"])
+    runpy.run_path("check.py")
+    assert "Not sure (score 0.65, limit 0.70)" in capsys.readouterr().out
 
 
 def test_check_until_empty_line():

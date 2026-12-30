@@ -10,6 +10,8 @@ def check(text):
     if score > detector.limit:
         print(f"Spam (score {score:.2f}, limit {detector.limit:.2f})")
         print("Because of: " + ", ".join(detector.reasons(text)))
+    elif score >= detector.limit - 0.10:
+        print(f"Not sure (score {score:.2f}, limit {detector.limit:.2f})")
     else:
         print(f"Not spam (score {score:.2f}, limit {detector.limit:.2f})")
 
