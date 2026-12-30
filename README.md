@@ -45,7 +45,7 @@ Repeats matter too. Spammers send the same message many times with a different p
 - `model.py` has the detector. It swaps every link, price and number for a word like LINK or MONEY, then uses logistic regression on the words, word pairs and pieces of words. The pieces help with typos like "prescripiton"
 - The limit for calling something spam is set so about 1 in 500 normal messages gets flagged. Losing a real message is worse than seeing one spam
 - `evaluate.py` runs the tests above. Every message is tested by a model that never saw it
-- `check.py` checks messages you type. For spam, it guesses the scam type from word lists. It shows the first match and leaves the type out if no words match.
+- For spam, `check.py` looks for words about family members, deliveries, jobs, prizes and banks, in that order. It shows the first matching scam type and leaves it out if no words match. These lists don't affect the score.
 
 ## Running it
 
@@ -64,13 +64,25 @@ Check a message:
 python check.py "your package is on hold, pay here"
 ```
 
+If the score is above the limit, you get `Spam`. At the limit or up to 0.10 below it, you get `Not sure`. Anything lower is `Not spam`.
+
 To check several messages, run `python check.py`. It trains once, then asks for one message at a time. Press Enter on an empty line to stop.
 
-Get the numbers above (takes about 20 seconds):
+To check a file, put one message per line in a UTF-8 text file:
+
+```
+python scan.py messages.txt
+```
+
+It skips blank lines and prints only spam, highest score first. The last line tells you how many messages it flagged.
+
+Run the evaluation:
 
 ```
 python evaluate.py
 ```
+
+It also compares training on 500, 1,000 and 2,500 messages per fold with using all the training messages. It prints some spam it missed and the normal messages it flagged.
 
 Run the tests:
 
