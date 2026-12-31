@@ -1,5 +1,7 @@
 import argparse
 import csv
+import xml.etree.ElementTree as ET
+from datetime import UTC, datetime
 
 from data import load
 from model import SpamDetector
@@ -7,19 +9,33 @@ from model import SpamDetector
 parser = argparse.ArgumentParser()
 parser.add_argument("messages")
 parser.add_argument("--csv")
+parser.add_argument("--sms-backup", action="store_true")
 args = parser.parse_args()
 
-with open(args.messages, encoding="utf-8") as file:
-    lines = [(i, line.rstrip("\n")) for i, line in enumerate(file, 1) if line.strip()]
+if args.sms_backup:
+    lines = []
+    for i, sms in enumerate(ET.parse(args.messages).findall("sms"), 1):
+        body = sms.get("body", "")
+        if sms.get("type") != "1" or not body.strip():
+            continue
+        date = sms.get("readable_date")
+        if not date or date == "null":
+            date = sms.get("date", "")
+            if date.isdecimal():
+                date = datetime.fromtimestamp(int(date) / 1000, UTC).strftime("%Y-%m-%d %H:%M UTC")
+        lines.append((i, body, f"{sms.get('address', '')}  {date}  "))
+else:
+    with open(args.messages, encoding="utf-8") as file:
+        lines = [(i, line.rstrip("\n"), "") for i, line in enumerate(file, 1) if line.strip()]
 
 spam = []
 rows = []
 if lines:
-    messages = [text.strip() for _, text in lines]
+    messages = [text.strip() for _, text, _ in lines]
     detector = SpamDetector().fit(*load("sms.tsv", "newer.tsv", "made_up.tsv"))
-    for (number, text), score in zip(lines, detector.score(messages)):
+    for (number, text, prefix), score in zip(lines, detector.score(messages)):
         if score > detector.limit:
-            spam.append((score, text.strip()))
+            spam.append((score, prefix + text.strip()))
             verdict = "Spam"
         elif score >= detector.limit - 0.10:
             verdict = "Not sure"

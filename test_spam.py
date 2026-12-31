@@ -105,6 +105,28 @@ def test_scan(tmp_path, monkeypatch, capsys):
     assert capsys.readouterr().out == "0.95  claim £500\n0.81  free gift\nSpam: 2\n"
 
 
+def test_scan_sms_backup(tmp_path, monkeypatch, capsys):
+    path = tmp_path / "backup.xml"
+    path.write_text(
+        '<smses>'
+        '<sms type="2" address="Bob" body="free gift"/>'
+        '<sms type="1" address="Shop" readable_date="May 2, 2025" body="free gift"/>'
+        '<sms type="1" address="12345" date="1704067200000" body="claim £500"/>'
+        '</smses>', encoding="utf-8"
+    )
+    scores = {"free gift": 0.81, "claim £500": 0.95}
+    detector = SpamDetector()
+    detector.limit = 0.70
+    monkeypatch.setattr(SpamDetector, "fit", lambda self, texts, labels: detector)
+    monkeypatch.setattr(detector, "score", lambda texts: [scores[t] for t in texts])
+    monkeypatch.setattr(sys, "argv", ["scan.py", "--sms-backup", str(path)])
+    runpy.run_path("scan.py")
+    assert capsys.readouterr().out == (
+        "0.95  12345  2024-01-01 00:00 UTC  claim £500\n"
+        "0.81  Shop  May 2, 2025  free gift\nSpam: 2\n"
+    )
+
+
 def test_scan_csv(tmp_path, monkeypatch):
     path = tmp_path / "messages.txt"
     output = tmp_path / "results.csv"
