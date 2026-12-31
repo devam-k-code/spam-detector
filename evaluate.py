@@ -1,4 +1,6 @@
 # tests the detector and prints the numbers in the README
+import sys
+
 import numpy as np
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.model_selection import StratifiedGroupKFold
@@ -6,7 +8,7 @@ from sklearn.naive_bayes import MultinomialNB
 from sklearn.pipeline import make_pipeline
 
 from data import group_similar, load, load_real
-from model import SpamDetector
+from model import SpamDetector, make_model, normal_scores
 
 SPAM_WORDS = {"free", "win", "won", "prize", "claim", "urgent", "txt", "cash"}
 
@@ -17,7 +19,7 @@ def show(name, is_spam, flagged):
     print(f"{name:32} caught {caught:6.1%}   false alarms {false_alarms:6.2%}")
 
 
-def test_real(texts, is_spam, extra_texts, extra_is_spam):
+def test_real(texts, is_spam, extra_texts, extra_is_spam, thresholds=False):
     # split into 5 parts, test on each part after training on the other 4
     word_list = np.array([bool(SPAM_WORDS & set(text.lower().split())) for text in texts])
     bayes = np.zeros(len(texts), dtype=bool)
@@ -25,11 +27,20 @@ def test_real(texts, is_spam, extra_texts, extra_is_spam):
     smaller = {size: np.zeros(len(texts), dtype=bool) for size in (500, 1000, 2500)}
     rng = np.random.default_rng(1)
     split = StratifiedGroupKFold(5, shuffle=True, random_state=1)
+    if thresholds:
+        results = {n: np.zeros(len(texts), dtype=bool) for n in (100, 500, 1000)}
     for train, test in split.split(texts, is_spam, group_similar(texts)):
-        simple = make_pipeline(TfidfVectorizer(), MultinomialNB(alpha=0.1))
-        bayes[test] = simple.fit(texts[train], is_spam[train]).predict(texts[test])
         train_texts = np.append(texts[train], extra_texts)
         train_is_spam = np.append(is_spam[train], extra_is_spam)
+        if thresholds:
+            normal = normal_scores(train_texts, train_is_spam)
+            model = make_model().fit(train_texts, train_is_spam)
+            scores = model.predict_proba(texts[test])[:, 1]
+            for n, flagged in results.items():
+                flagged[test] = scores > np.quantile(normal, 1 - 1 / n)
+            continue
+        simple = make_pipeline(TfidfVectorizer(), MultinomialNB(alpha=0.1))
+        bayes[test] = simple.fit(texts[train], is_spam[train]).predict(texts[test])
         detector[test] = SpamDetector().fit(train_texts, train_is_spam).is_spam(texts[test])
         # Shuffle once so each larger sample includes the smaller ones.
         order = rng.permutation(len(train_texts))
@@ -37,6 +48,8 @@ def test_real(texts, is_spam, extra_texts, extra_is_spam):
             sample = order[:size]
             model = SpamDetector().fit(train_texts[sample], train_is_spam[sample])
             flagged[test] = model.is_spam(texts[test])
+    if thresholds:
+        return results
     return word_list, bayes, detector, smaller
 
 
@@ -44,6 +57,12 @@ def main():
     texts, is_spam = load_real()
     extra = load("made_up.tsv")
     print(f"{len(texts)} real messages, {is_spam.sum()} spam")
+    if "--thresholds" in sys.argv[1:]:
+        print("False alarm targets:")
+        for n, flagged in test_real(texts, is_spam, *extra, thresholds=True).items():
+            print(f"1 in {n}: caught {flagged[is_spam].sum()}/{is_spam.sum()} spam, "
+                  f"flagged {flagged[~is_spam].sum()}/{(~is_spam).sum()} normal messages")
+        return
     word_list, bayes, detector, smaller = test_real(texts, is_spam, *extra)
     show("Word list", is_spam, word_list)
     show("Naive Bayes", is_spam, bayes)

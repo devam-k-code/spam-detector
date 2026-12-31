@@ -67,12 +67,14 @@ class SpamDetector:
         return reasons
 
 
-def find_limit(texts, is_spam):
-    # score each message with a model that wasn't trained on it, then pick the
-    # score that only FALSE_ALARMS of the normal messages go over
+def normal_scores(texts, is_spam):
     scores = np.zeros(len(texts))
     split = StratifiedGroupKFold(5, shuffle=True, random_state=0)
     for train, test in split.split(texts, is_spam, group_similar(texts)):
         model = make_model().fit(texts[train], is_spam[train])
         scores[test] = model.predict_proba(texts[test])[:, 1]
-    return np.quantile(scores[~is_spam], 1 - FALSE_ALARMS)
+    return scores[~is_spam]
+
+
+def find_limit(texts, is_spam):
+    return np.quantile(normal_scores(texts, is_spam), 1 - FALSE_ALARMS)

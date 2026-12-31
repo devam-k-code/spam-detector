@@ -143,6 +143,34 @@ def test_training_sizes(monkeypatch, capsys):
     ]
 
 
+def test_thresholds(monkeypatch, capsys):
+    import evaluate
+
+    texts = np.array(list("abcdefghij"))
+    labels = np.array([True] * 5 + [False] * 5)
+    scores = dict(zip(texts, [1, .999, .995, .99, .1, .9985, .995, .2, .1, 0]))
+
+    class Model:
+        def fit(self, texts, labels):
+            return self
+
+        def predict_proba(self, texts):
+            # Each test message should only be scored once.
+            spam = np.array([scores.pop(t) for t in texts])
+            return np.column_stack((1 - spam, spam))
+
+    monkeypatch.setattr(evaluate, "load_real", lambda: (texts, labels))
+    monkeypatch.setattr(evaluate, "normal_scores", lambda texts, labels: np.array([0., 1.]))
+    monkeypatch.setattr(evaluate, "make_model", Model)
+    monkeypatch.setattr(sys, "argv", ["evaluate.py", "--thresholds"])
+    evaluate.main()
+    assert capsys.readouterr().out.splitlines()[-3:] == [
+        "1 in 100: caught 3/5 spam, flagged 2/5 normal messages",
+        "1 in 500: caught 2/5 spam, flagged 1/5 normal messages",
+        "1 in 1000: caught 1/5 spam, flagged 0/5 normal messages",
+    ]
+
+
 def test_modern_messages(detector):
     texts, is_spam = load("modern_test.tsv")
     flagged = detector.is_spam(texts)
