@@ -9,6 +9,7 @@ from model import SpamDetector
 parser = argparse.ArgumentParser()
 parser.add_argument("messages")
 parser.add_argument("--csv")
+parser.add_argument("--review", action="store_true")
 parser.add_argument("--sms-backup", action="store_true")
 args = parser.parse_args()
 
@@ -29,6 +30,7 @@ else:
         lines = [(i, line.rstrip("\n"), "") for i, line in enumerate(file, 1) if line.strip()]
 
 spam = []
+review = []
 rows = []
 if lines:
     messages = [text.strip() for _, text, _ in lines]
@@ -39,6 +41,8 @@ if lines:
             verdict = "Spam"
         elif score >= detector.limit - 0.10:
             verdict = "Not sure"
+            if args.review:
+                review.append((score, number, prefix + text.strip()))
         else:
             verdict = "Not spam"
         if args.csv:
@@ -54,3 +58,7 @@ if args.csv:
 for score, text in sorted(spam, reverse=True):
     print(f"{score:.2f}  {text}")
 print(f"Spam: {len(spam)}")
+if args.review:
+    print(f"\nNot sure: {len(review)}")
+    for score, number, text in sorted(review, key=lambda row: row[0], reverse=True):
+        print(f"{score:.2f}  line {number}  {text}")

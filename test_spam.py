@@ -105,6 +105,21 @@ def test_scan(tmp_path, monkeypatch, capsys):
     assert capsys.readouterr().out == "0.95  claim £500\n0.81  free gift\nSpam: 2\n"
 
 
+def test_scan_review(tmp_path, monkeypatch, capsys):
+    path = tmp_path / "messages.txt"
+    path.write_text("call me\n\nfree gift\nsee you later\nnew number\n", encoding="utf-8")
+    detector = SpamDetector()
+    detector.limit = 0.70
+    monkeypatch.setattr(SpamDetector, "fit", lambda self, texts, labels: detector)
+    monkeypatch.setattr(detector, "score", lambda texts: [0.62, 0.95, 0.12, 0.70])
+    monkeypatch.setattr(sys, "argv", ["scan.py", str(path), "--review"])
+    runpy.run_path("scan.py")
+    assert capsys.readouterr().out == (
+        "0.95  free gift\nSpam: 1\n\n"
+        "Not sure: 2\n0.70  line 5  new number\n0.62  line 1  call me\n"
+    )
+
+
 def test_scan_sms_backup(tmp_path, monkeypatch, capsys):
     path = tmp_path / "backup.xml"
     path.write_text(

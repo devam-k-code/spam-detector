@@ -76,6 +76,8 @@ python scan.py messages.txt
 
 It skips blank lines and prints only spam, highest score first. The last line tells you how many messages it flagged.
 
+Run `python scan.py messages.txt --review` to also see `Not sure` messages in a separate section. It shows their count and lists them highest score first, with the original line numbers.
+
 Run `python scan.py messages.txt --csv results.csv` to also save every message in file order. The CSV includes the original line number, message, score, verdict and reasons.
 
 Run `python scan.py --sms-backup backup.xml` for an Android SMS Backup & Restore file. It checks only received texts and prints the sender and date with each flagged text. It skips sent texts and MMS.
