@@ -3,7 +3,7 @@ import re
 import sys
 
 from data import load
-from model import SpamDetector
+from model import SpamDetector, format_score
 
 scam_words = {
     "family member": {"mum", "mom", "dad", "son", "daughter", "grandma", "grandpa"},
@@ -16,8 +16,9 @@ scam_words = {
 
 def check(text):
     score = detector.score([text])[0]
+    details = f"(score {format_score(score)}, limit {format_score(detector.limit)})"
     if score > detector.limit:
-        print(f"Spam (score {score:.2f}, limit {detector.limit:.2f})")
+        print(f"Spam {details}")
         words = set(re.findall(r"\w+", text.lower()))
         for kind, clues in scam_words.items():
             if words & clues:
@@ -25,9 +26,9 @@ def check(text):
                 break
         print("Because of: " + ", ".join(detector.reasons(text)))
     elif score >= detector.limit - 0.10:
-        print(f"Not sure (score {score:.2f}, limit {detector.limit:.2f})")
+        print(f"Not sure {details}")
     else:
-        print(f"Not spam (score {score:.2f}, limit {detector.limit:.2f})")
+        print(f"Not spam {details}")
 
 
 if len(sys.argv) > 2:

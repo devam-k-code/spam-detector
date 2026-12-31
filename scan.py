@@ -4,7 +4,7 @@ import xml.etree.ElementTree as ET
 from datetime import UTC, datetime
 
 from data import load
-from model import SpamDetector
+from model import SpamDetector, format_score
 
 parser = argparse.ArgumentParser()
 parser.add_argument("messages")
@@ -47,7 +47,7 @@ if lines:
             verdict = "Not spam"
         if args.csv:
             reasons = ", ".join(detector.reasons(text.strip()))
-            rows.append((number, text, f"{score:.2f}", verdict, reasons))
+            rows.append((number, text, format_score(score), verdict, reasons))
 
 if args.csv:
     with open(args.csv, "w", encoding="utf-8", newline="") as file:
@@ -56,9 +56,9 @@ if args.csv:
         writer.writerows(rows)
 
 for score, text in sorted(spam, reverse=True):
-    print(f"{score:.2f}  {text}")
+    print(f"{format_score(score)}  {text}")
 print(f"Spam: {len(spam)}")
 if args.review:
     print(f"\nNot sure: {len(review)}")
     for score, number, text in sorted(review, key=lambda row: row[0], reverse=True):
-        print(f"{score:.2f}  line {number}  {text}")
+        print(f"{format_score(score)}  line {number}  {text}")

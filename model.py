@@ -11,6 +11,10 @@ from data import group_similar
 FALSE_ALARMS = 0.002   # ok to flag 1 in 500 normal messages by mistake
 
 
+def format_score(score):
+    return np.format_float_positional(score, min_digits=2)
+
+
 def clean(text):
     # the exact link or price doesn't matter, only that there is one
     text = text.lower()

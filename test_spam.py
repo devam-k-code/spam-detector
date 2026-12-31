@@ -64,6 +64,23 @@ def test_check_just_below_limit(monkeypatch, capsys):
     assert "Not sure (score 0.65, limit 0.70)" in capsys.readouterr().out
 
 
+def test_check_shows_scores_either_side_of_limit(monkeypatch, capsys):
+    detector = SpamDetector()
+    detector.limit = 0.6942
+    monkeypatch.setattr(SpamDetector, "fit", lambda self, texts, labels: detector)
+    scores = {"call me": 0.6941, "call now": 0.6943}
+    monkeypatch.setattr(detector, "score", lambda texts: [scores[t] for t in texts])
+    monkeypatch.setattr(detector, "reasons", lambda text: ["call"])
+    messages = iter(["call me", "call now", ""])
+    monkeypatch.setattr("builtins.input", lambda prompt: next(messages))
+    monkeypatch.setattr(sys, "argv", ["check.py"])
+    runpy.run_path("check.py")
+    assert capsys.readouterr().out.splitlines()[:2] == [
+        "Not sure (score 0.6941, limit 0.6942)",
+        "Spam (score 0.6943, limit 0.6942)",
+    ]
+
+
 def test_check_scam_types(monkeypatch, capsys):
     detector = SpamDetector()
     detector.limit = 0.70
