@@ -1,3 +1,4 @@
+import csv
 import runpy
 import subprocess
 import sys
@@ -102,6 +103,26 @@ def test_scan(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(sys, "argv", ["scan.py", str(path)])
     runpy.run_path("scan.py")
     assert capsys.readouterr().out == "0.95  claim £500\n0.81  free gift\nSpam: 2\n"
+
+
+def test_scan_csv(tmp_path, monkeypatch):
+    path = tmp_path / "messages.txt"
+    output = tmp_path / "results.csv"
+    path.write_text('Café, "at noon"?\n\nclaim £500\nmaybe\n', encoding="utf-8")
+    detector = SpamDetector()
+    detector.limit = 0.70
+    monkeypatch.setattr(SpamDetector, "fit", lambda self, texts, labels: detector)
+    monkeypatch.setattr(detector, "score", lambda texts: [0.12, 0.95, 0.70])
+    monkeypatch.setattr(detector, "reasons", lambda text: ["claim", "money"] if "£" in text else [])
+    monkeypatch.setattr(sys, "argv", ["scan.py", str(path), "--csv", str(output)])
+    runpy.run_path("scan.py")
+    with output.open(encoding="utf-8", newline="") as file:
+        assert list(csv.reader(file)) == [
+            ["line", "message", "score", "verdict", "reasons"],
+            ["1", 'Café, "at noon"?', "0.12", "Not spam", ""],
+            ["3", "claim £500", "0.95", "Spam", "claim, money"],
+            ["4", "maybe", "0.70", "Not sure", ""],
+        ]
 
 
 def test_training_sizes(monkeypatch, capsys):

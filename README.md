@@ -76,6 +76,8 @@ python scan.py messages.txt
 
 It skips blank lines and prints only spam, highest score first. The last line tells you how many messages it flagged.
 
+Run `python scan.py messages.txt --csv results.csv` to also save every message in file order. The CSV includes the original line number, message, score, verdict and reasons.
+
 Run the evaluation:
 
 ```
