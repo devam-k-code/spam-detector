@@ -180,6 +180,36 @@ def test_training_sizes(monkeypatch, capsys):
     ]
 
 
+def test_evaluation_errors(tmp_path, monkeypatch):
+    import evaluate
+
+    texts = np.array(["Win, £500", "Prize", "Offer", "Cash", "Claim",
+                      "Lunch", "Home", "School", "Train", "Dinner"])
+    labels = np.array([True] * 5 + [False] * 5)
+    output = tmp_path / "mistakes.csv"
+
+    def fit(self, train, labels):
+        self.limit = 0.6 if "Win, £500" in train else 0.4
+        return self
+
+    def score(self, texts):
+        return np.array([0.9 if t == "Lunch" else 0.4 for t in texts])
+
+    monkeypatch.setattr(evaluate, "load_real", lambda: (texts, labels))
+    monkeypatch.setattr(SpamDetector, "fit", fit)
+    monkeypatch.setattr(SpamDetector, "score", score)
+    monkeypatch.setattr(sys, "argv", ["evaluate.py", "--errors", str(output)])
+    evaluate.main()
+    with output.open(encoding="utf-8", newline="") as file:
+        rows = list(csv.reader(file))
+    assert rows[0] == ["message", "actual", "score", "limit"]
+    assert [row[:3] for row in rows[1:]] == [
+        [text, "spam", "0.4"] for text in texts[:5]
+    ] + [["Lunch", "ham", "0.9"]]
+    assert rows[1][3] == "0.4"
+    assert {row[3] for row in rows[1:]} == {"0.4", "0.6"}
+
+
 def test_thresholds(monkeypatch, capsys):
     import evaluate
 

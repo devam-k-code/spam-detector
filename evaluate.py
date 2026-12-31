@@ -1,5 +1,6 @@
 # tests the detector and prints the numbers in the README
-import sys
+import argparse
+import csv
 
 import numpy as np
 from sklearn.feature_extraction.text import TfidfVectorizer
@@ -19,11 +20,14 @@ def show(name, is_spam, flagged):
     print(f"{name:32} caught {caught:6.1%}   false alarms {false_alarms:6.2%}")
 
 
-def test_real(texts, is_spam, extra_texts, extra_is_spam, thresholds=False):
+def test_real(texts, is_spam, extra_texts, extra_is_spam, thresholds=False, errors=None):
     # split into 5 parts, test on each part after training on the other 4
     word_list = np.array([bool(SPAM_WORDS & set(text.lower().split())) for text in texts])
     bayes = np.zeros(len(texts), dtype=bool)
     detector = np.zeros(len(texts), dtype=bool)
+    if errors:
+        scores = np.zeros(len(texts))
+        limits = np.zeros(len(texts))
     smaller = {size: np.zeros(len(texts), dtype=bool) for size in (500, 1000, 2500)}
     rng = np.random.default_rng(1)
     split = StratifiedGroupKFold(5, shuffle=True, random_state=1)
@@ -41,7 +45,13 @@ def test_real(texts, is_spam, extra_texts, extra_is_spam, thresholds=False):
             continue
         simple = make_pipeline(TfidfVectorizer(), MultinomialNB(alpha=0.1))
         bayes[test] = simple.fit(texts[train], is_spam[train]).predict(texts[test])
-        detector[test] = SpamDetector().fit(train_texts, train_is_spam).is_spam(texts[test])
+        model = SpamDetector().fit(train_texts, train_is_spam)
+        if errors:
+            scores[test] = model.score(texts[test])
+            limits[test] = model.limit
+            detector[test] = scores[test] > model.limit
+        else:
+            detector[test] = model.is_spam(texts[test])
         # Shuffle once so each larger sample includes the smaller ones.
         order = rng.permutation(len(train_texts))
         for size, flagged in smaller.items():
@@ -50,20 +60,31 @@ def test_real(texts, is_spam, extra_texts, extra_is_spam, thresholds=False):
             flagged[test] = model.is_spam(texts[test])
     if thresholds:
         return results
+    if errors:
+        with open(errors, "w", encoding="utf-8", newline="") as file:
+            writer = csv.writer(file)
+            writer.writerow(["message", "actual", "score", "limit"])
+            for i in np.flatnonzero(detector != is_spam):
+                writer.writerow([texts[i], "spam" if is_spam[i] else "ham", scores[i], limits[i]])
     return word_list, bayes, detector, smaller
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    options = parser.add_mutually_exclusive_group()
+    options.add_argument("--thresholds", action="store_true")
+    options.add_argument("--errors", metavar="FILE")
+    args, _ = parser.parse_known_args()
     texts, is_spam = load_real()
     extra = load("made_up.tsv")
     print(f"{len(texts)} real messages, {is_spam.sum()} spam")
-    if "--thresholds" in sys.argv[1:]:
+    if args.thresholds:
         print("False alarm targets:")
         for n, flagged in test_real(texts, is_spam, *extra, thresholds=True).items():
             print(f"1 in {n}: caught {flagged[is_spam].sum()}/{is_spam.sum()} spam, "
                   f"flagged {flagged[~is_spam].sum()}/{(~is_spam).sum()} normal messages")
         return
-    word_list, bayes, detector, smaller = test_real(texts, is_spam, *extra)
+    word_list, bayes, detector, smaller = test_real(texts, is_spam, *extra, errors=args.errors)
     show("Word list", is_spam, word_list)
     show("Naive Bayes", is_spam, bayes)
     show("This detector", is_spam, detector)

@@ -90,6 +90,8 @@ python evaluate.py
 
 It also compares training on 500, 1,000 and 2,500 messages per fold with using all the training messages. It prints some spam it missed and the normal messages it flagged.
 
+Run `python evaluate.py --errors mistakes.csv` to save every missed scam and false alarm from the real messages. Each row has the message, its label (spam or ham), its score and the limit used in its test fold.
+
 Run `python evaluate.py --thresholds` to compare false alarm targets of 1 in 100, 500 and 1,000 normal messages. It uses the same test scores each time. The actual false alarm rate can differ from the target.
 
 Run the tests:
