@@ -11,8 +11,8 @@ scam_words = {
 
 def explain(text, reasons):
     words = set(re.findall(r"\w+", text.lower()))
-    for kind, clues in scam_words.items():
-        if words & clues:
-            print(f"Likely scam: {kind}")
-            break
+    counts = {kind: len(words & clues) for kind, clues in scam_words.items()}
+    best = max(counts, key=counts.get)
+    if counts[best]:
+        print(f"Likely scam: {best}")
     print("Because of: " + ", ".join(reasons))

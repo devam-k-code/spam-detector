@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 
 from data import group_similar, load, load_real
+from explain import explain
 from model import SpamDetector, clean
 
 
@@ -97,6 +98,14 @@ def test_check_scam_types(monkeypatch, capsys):
         "Likely scam: delivery", "Likely scam: bank", "Likely scam: prize",
         "Likely scam: job", "Likely scam: family member",
     ]
+
+
+def test_scam_type_counts_distinct_clues(capsys):
+    explain("Mum, your bank account has a suspicious debit transaction", ["bank"])
+    assert capsys.readouterr().out.splitlines()[0] == "Likely scam: bank"
+
+    explain("Mum, call the bank. Bank alert!", ["bank"])
+    assert capsys.readouterr().out.splitlines()[0] == "Likely scam: family member"
 
 
 def test_check_until_empty_line():

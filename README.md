@@ -45,7 +45,7 @@ Repeats matter too. Spammers send the same message many times with a different p
 - `model.py` has the detector. It swaps every link, price and number for a word like LINK or MONEY, then uses logistic regression on the words, word pairs and pieces of words. The pieces help with typos like "prescripiton"
 - The limit for calling something spam is set so about 1 in 500 normal messages gets flagged. Losing a real message is worse than seeing one spam
 - `evaluate.py` runs the tests above. Every message is tested by a model that never saw it
-- For spam, `check.py` looks for words about family members, deliveries, jobs, prizes and banks, in that order. It shows the first matching scam type and leaves it out if no words match. These lists don't affect the score.
+- For spam, `check.py` shows the scam type with the most different matching words. Ties go to the first type in this list — family member, delivery, job, prize, bank. If no words match, it leaves out the type. These lists don't affect the score.
 
 ## Running it
 
