@@ -84,6 +84,8 @@ Run `python scan.py messages.txt --review` to also see `Not sure` messages in a 
 
 Run `python scan.py messages.txt --csv results.csv` to also save every message in file order. The CSV includes the original line number, message, score, verdict and reasons.
 
+Run `python scan.py messages.txt --split results` to save messages in `spam.txt`, `not-sure.txt` and `not-spam.txt` in the `results` folder. Each file keeps the original order and repeats. If nothing matches, the file is empty.
+
 Run `python scan.py --sms-backup backup.xml` for an Android SMS Backup & Restore file. It checks only received texts and prints the sender and date with each flagged text. It skips sent texts and MMS.
 
 Run `python scan.py --sms-backup backup.xml --since 2024-01-01 --until 2024-01-31` to check both dates and the days between them in UTC. You can leave out either date. Counts and CSV rows use the same range. The displayed date can be in local time, so the filter uses the original timestamp and skips texts without one.

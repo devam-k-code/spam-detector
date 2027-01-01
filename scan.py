@@ -2,6 +2,7 @@ import argparse
 import csv
 import xml.etree.ElementTree as ET
 from datetime import UTC, date, datetime
+from pathlib import Path
 
 from data import load
 from explain import explain
@@ -10,6 +11,7 @@ from model import SpamDetector, format_score
 parser = argparse.ArgumentParser()
 parser.add_argument("messages")
 parser.add_argument("--csv")
+parser.add_argument("--split", type=Path, metavar="DIR")
 parser.add_argument("--explain", action="store_true")
 parser.add_argument("--review", action="store_true")
 parser.add_argument("--sms-backup", action="store_true")
@@ -48,6 +50,7 @@ else:
 spam = []
 review = []
 rows = []
+groups = {"Spam": [], "Not sure": [], "Not spam": []}
 if lines:
     messages = [text.strip() for _, text, _ in lines]
     detector = SpamDetector().fit(*load("sms.tsv", "newer.tsv", "made_up.tsv"))
@@ -61,9 +64,19 @@ if lines:
                 review.append((score, number, prefix + text.strip()))
         else:
             verdict = "Not spam"
+        if args.split:
+            groups[verdict].append(text)
         if args.csv:
             reasons = ", ".join(detector.reasons(text.strip()))
             rows.append((number, text, format_score(score), verdict, reasons))
+
+if args.split:
+    args.split.mkdir(parents=True, exist_ok=True)
+    for verdict, texts in groups.items():
+        name = verdict.lower().replace(" ", "-") + ".txt"
+        with (args.split / name).open("w", encoding="utf-8") as file:
+            for text in texts:
+                print(text, file=file)
 
 if args.csv:
     with open(args.csv, "w", encoding="utf-8", newline="") as file:

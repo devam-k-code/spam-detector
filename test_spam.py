@@ -232,6 +232,21 @@ def test_scan_sms_dates(tmp_path, monkeypatch, capsys):
         ]
 
 
+def test_scan_split(tmp_path, monkeypatch):
+    path = tmp_path / "messages.txt"
+    output = tmp_path / "sorted"
+    path.write_text("free gift\nmaybe\nfree gift\nclaim £500\n", encoding="utf-8")
+    detector = SpamDetector()
+    detector.limit = 0.70
+    monkeypatch.setattr(SpamDetector, "fit", lambda self, texts, labels: detector)
+    monkeypatch.setattr(detector, "score", lambda texts: [0.80, 0.65, 0.80, 0.95])
+    monkeypatch.setattr(sys, "argv", ["scan.py", str(path), "--split", str(output)])
+    runpy.run_path("scan.py")
+    assert (output / "spam.txt").read_text(encoding="utf-8") == "free gift\nfree gift\nclaim £500\n"
+    assert (output / "not-sure.txt").read_text(encoding="utf-8") == "maybe\n"
+    assert (output / "not-spam.txt").read_text(encoding="utf-8") == ""
+
+
 def test_scan_csv(tmp_path, monkeypatch):
     path = tmp_path / "messages.txt"
     output = tmp_path / "results.csv"
