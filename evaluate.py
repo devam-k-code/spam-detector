@@ -73,6 +73,7 @@ def main():
     parser = argparse.ArgumentParser()
     options = parser.add_mutually_exclusive_group()
     options.add_argument("--thresholds", action="store_true")
+    options.add_argument("--by-source", action="store_true")
     options.add_argument("--errors", metavar="FILE")
     args, _ = parser.parse_known_args()
     texts, is_spam = load_real()
@@ -85,6 +86,15 @@ def main():
                   f"flagged {flagged[~is_spam].sum()}/{(~is_spam).sum()} normal messages")
         return
     word_list, bayes, detector, smaller = test_real(texts, is_spam, *extra, errors=args.errors)
+    if args.by_source:
+        # load_real keeps the first copy in file order.
+        split = len(load("sms.tsv")[0])
+        for name, rows in (("sms.tsv", slice(split)), ("newer.tsv", slice(split, None))):
+            spam = is_spam[rows]
+            flagged = detector[rows]
+            print(f"{name}: caught {flagged[spam].sum()}/{spam.sum()} spam, "
+                  f"flagged {flagged[~spam].sum()}/{(~spam).sum()} normal messages")
+        return
     show("Word list", is_spam, word_list)
     show("Naive Bayes", is_spam, bayes)
     show("This detector", is_spam, detector)

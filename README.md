@@ -96,6 +96,8 @@ Run `python evaluate.py --errors mistakes.csv` to save every missed scam and fal
 
 Run `python evaluate.py --thresholds` to compare false alarm targets of 1 in 100, 500 and 1,000 normal messages. It uses the same test scores each time. The actual false alarm rate can differ from the target.
 
+Run `python evaluate.py --by-source` to see scams caught and false alarms for each file. Messages in both files count only in `sms.tsv`.
+
 Run the tests:
 
 ```

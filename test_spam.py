@@ -243,6 +243,27 @@ def test_evaluation_errors(tmp_path, monkeypatch):
     assert {row[3] for row in rows[1:]} == {"0.4", "0.6"}
 
 
+def test_by_source(tmp_path, monkeypatch, capsys):
+    import data
+    import evaluate
+
+    monkeypatch.setattr(data, "DATA", tmp_path)
+    (tmp_path / "sms.tsv").write_text("spam\tWin cash\nham\tLunch\n", encoding="utf-8")
+    (tmp_path / "newer.tsv").write_text("spam\tWIN  cash\nspam\tPrize\nham\tHome\n", encoding="utf-8")
+    (tmp_path / "made_up.tsv").write_text("spam\tOffer\n", encoding="utf-8")
+
+    def predictions(texts, labels, *extra, errors=None):
+        return None, None, np.isin(texts, ["Win cash", "Home"]), {}
+
+    monkeypatch.setattr(evaluate, "test_real", predictions)
+    monkeypatch.setattr(sys, "argv", ["evaluate.py", "--by-source"])
+    evaluate.main()
+    assert capsys.readouterr().out.splitlines()[-2:] == [
+        "sms.tsv: caught 1/1 spam, flagged 0/1 normal messages",
+        "newer.tsv: caught 0/1 spam, flagged 1/1 normal messages",
+    ]
+
+
 def test_thresholds(monkeypatch, capsys):
     import evaluate
 
