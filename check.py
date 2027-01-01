@@ -12,18 +12,27 @@ def check(text):
     if score > detector.limit:
         print(f"Spam {details}")
         explain(text, detector.reasons(text))
-    elif score >= detector.limit - 0.10:
+        return
+    if score >= detector.limit - 0.10:
         print(f"Not sure {details}")
     else:
         print(f"Not spam {details}")
+    if why_not:
+        reasons = detector.reasons(text, negative=True)
+        if reasons:
+            print("Lowered the score: " + ", ".join(reasons))
 
 
-if len(sys.argv) > 2:
-    sys.exit('usage: python check.py "the message"')
+args = sys.argv[1:]
+why_not = "--why-not" in args
+if why_not:
+    args.remove("--why-not")
+if len(args) > 1:
+    sys.exit('usage: python check.py [--why-not] "the message"')
 
 detector = SpamDetector().fit(*load("sms.tsv", "newer.tsv", "made_up.tsv"))
-if len(sys.argv) == 2:
-    check(sys.argv[1])
+if args:
+    check(args[0])
 else:
     while text := input("Message: "):
         check(text)

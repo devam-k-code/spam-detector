@@ -8,7 +8,7 @@ import pytest
 
 from data import group_similar, load, load_real
 from explain import explain
-from model import SpamDetector, clean
+from model import SpamDetector, clean, make_model
 
 
 @pytest.fixture(scope="module")
@@ -53,6 +53,24 @@ def test_readable_reasons(detector):
     reasons = detector.reasons("URGENT! You have won a £1000 prize, call 09061701461 to claim")
     assert reasons.count("a long number") == 1
     assert "LONGNUMBER" not in " ".join(reasons)
+
+
+def test_check_why_not(monkeypatch, capsys):
+    detector = SpamDetector()
+    detector.limit = 0.70
+    detector.model = make_model().fit(["home", "lunch", "mum", "win"] * 2, [0, 0, 0, 1] * 2)
+    words = detector.model[0].transformer_list[0][1]
+    weights = {"home": -2, "lunch": -3, "mum": -5, "win": 4}
+    for word, index in words.vocabulary_.items():
+        detector.model[-1].coef_[0, index] = weights[word]
+    monkeypatch.setattr(SpamDetector, "fit", lambda self, texts, labels: detector)
+    monkeypatch.setattr(detector, "score", lambda texts: [0.65])
+    monkeypatch.setattr(sys, "argv", ["check.py", "--why-not", "lunch home home win"])
+    runpy.run_path("check.py")
+    assert capsys.readouterr().out.splitlines() == [
+        "Not sure (score 0.65, limit 0.70)",
+        "Lowered the score: home, lunch",
+    ]
 
 
 def test_check_just_below_limit(monkeypatch, capsys):

@@ -48,12 +48,13 @@ class SpamDetector:
     def is_spam(self, texts):
         return self.score(texts) > self.limit
 
-    def reasons(self, text):
-        # the 4 words that pushed the score up the most
+    def reasons(self, text, negative=False):
         words = self.model[0].transformer_list[0][1]
         names = words.get_feature_names_out()
         in_text = words.transform([text]).toarray()[0]
         push = in_text * self.model[-1].coef_[0][:len(names)]
+        if negative:
+            push = -push
         labels = {"LINK": "a link", "MONEY": "an amount of money",
                   "LONGNUMBER": "a long number"}
         reasons = []

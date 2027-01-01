@@ -66,6 +66,8 @@ python check.py "your package is on hold, pay here"
 
 If the score is above the limit, you get `Spam`. At the limit or up to 0.10 below it, you get `Not sure`. Anything lower is `Not spam`.
 
+Add `--why-not` to see which words lowered the score most for `Not spam` or `Not sure`. If no words lowered it, there's no extra line.
+
 To check several messages, run `python check.py`. It trains once, then asks for one message at a time. Press Enter on an empty line to stop.
 
 To check a file, put one message per line in a UTF-8 text file:
