@@ -1,7 +1,7 @@
 import argparse
 import csv
 import xml.etree.ElementTree as ET
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 from data import load
 from explain import explain
@@ -13,7 +13,14 @@ parser.add_argument("--csv")
 parser.add_argument("--explain", action="store_true")
 parser.add_argument("--review", action="store_true")
 parser.add_argument("--sms-backup", action="store_true")
+parser.add_argument("--since", type=date.fromisoformat, metavar="YYYY-MM-DD")
+parser.add_argument("--until", type=date.fromisoformat, metavar="YYYY-MM-DD")
 args = parser.parse_args()
+
+if (args.since or args.until) and not args.sms_backup:
+    parser.error("--since and --until require --sms-backup")
+if args.since and args.until and args.since > args.until:
+    parser.error("--since cannot be after --until")
 
 if args.sms_backup:
     lines = []
@@ -21,12 +28,19 @@ if args.sms_backup:
         body = sms.get("body", "")
         if sms.get("type") != "1" or not body.strip():
             continue
-        date = sms.get("readable_date")
-        if not date or date == "null":
-            date = sms.get("date", "")
-            if date.isdecimal():
-                date = datetime.fromtimestamp(int(date) / 1000, UTC).strftime("%Y-%m-%d %H:%M UTC")
-        lines.append((i, body, f"{sms.get('address', '')}  {date}  "))
+        stamp = sms.get("date", "")
+        if args.since or args.until:
+            if not stamp.isdecimal():
+                continue
+            day = datetime.fromtimestamp(int(stamp) // 1000, UTC).date()
+            if (args.since and day < args.since) or (args.until and day > args.until):
+                continue
+        display = sms.get("readable_date")
+        if not display or display == "null":
+            display = stamp
+            if stamp.isdecimal():
+                display = datetime.fromtimestamp(int(stamp) / 1000, UTC).strftime("%Y-%m-%d %H:%M UTC")
+        lines.append((i, body, f"{sms.get('address', '')}  {display}  "))
 else:
     with open(args.messages, encoding="utf-8") as file:
         lines = [(i, line.rstrip("\n"), "") for i, line in enumerate(file, 1) if line.strip()]

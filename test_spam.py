@@ -184,6 +184,36 @@ def test_scan_sms_backup(tmp_path, monkeypatch, capsys):
     )
 
 
+def test_scan_sms_dates(tmp_path, monkeypatch, capsys):
+    path = tmp_path / "backup.xml"
+    output = tmp_path / "results.csv"
+    path.write_text(
+        '<smses>'
+        '<sms type="1" date="1704067199999" body="before"/>'
+        '<sms type="1" date="1704067200000" readable_date="Dec 31, 2023" body="first"/>'
+        '<sms type="1" date="1704239999999" body="last"/>'
+        '<sms type="1" date="1704240000000" body="after"/>'
+        '<sms type="1" readable_date="Jan 1, 2024" body="unknown"/>'
+        '</smses>', encoding="utf-8"
+    )
+    scores = {"first": 0.95, "last": 0.65}
+    detector = SpamDetector()
+    detector.limit = 0.70
+    monkeypatch.setattr(SpamDetector, "fit", lambda self, texts, labels: detector)
+    monkeypatch.setattr(detector, "score", lambda texts: [scores[t] for t in texts])
+    monkeypatch.setattr(detector, "reasons", lambda text: [])
+    monkeypatch.setattr(sys, "argv", [
+        "scan.py", "--sms-backup", str(path), "--since", "2024-01-01",
+        "--until", "2024-01-02", "--review", "--csv", str(output)
+    ])
+    runpy.run_path("scan.py")
+    assert "Spam: 1\n\nNot sure: 1\n" in capsys.readouterr().out
+    with output.open(encoding="utf-8", newline="") as file:
+        assert [(r["line"], r["message"]) for r in csv.DictReader(file)] == [
+            ("2", "first"), ("3", "last")
+        ]
+
+
 def test_scan_csv(tmp_path, monkeypatch):
     path = tmp_path / "messages.txt"
     output = tmp_path / "results.csv"
