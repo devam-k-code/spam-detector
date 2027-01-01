@@ -84,6 +84,8 @@ Run `python scan.py messages.txt --review` to also see `Not sure` messages in a 
 
 Run `python scan.py messages.txt --csv results.csv` to also save every message in file order. The CSV includes the original line number, message, score, verdict and reasons.
 
+Run `python scan.py messages.txt --json results.jsonl` to save the same fields as one JSON object per line. Reasons are a list. The category is `null` unless the message is spam and a scam type matches. Newlines in a text from an SMS backup are saved as `\n`.
+
 Run `python scan.py messages.txt --split results` to save messages in `spam.txt`, `not-sure.txt` and `not-spam.txt` in the `results` folder. Each file keeps the original order and repeats. If nothing matches, the file is empty.
 
 Run `python scan.py --sms-backup backup.xml` for an Android SMS Backup & Restore file. It checks only received texts and prints the sender and date with each flagged text. It skips sent texts and MMS.

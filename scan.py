@@ -1,16 +1,18 @@
 import argparse
 import csv
+import json
 import xml.etree.ElementTree as ET
 from datetime import UTC, date, datetime
 from pathlib import Path
 
 from data import load
-from explain import explain
+from explain import explain, scam_category
 from model import SpamDetector, format_score
 
 parser = argparse.ArgumentParser()
 parser.add_argument("messages")
 parser.add_argument("--csv")
+parser.add_argument("--json", metavar="FILE")
 parser.add_argument("--split", type=Path, metavar="DIR")
 parser.add_argument("--explain", action="store_true")
 parser.add_argument("--review", action="store_true")
@@ -66,9 +68,8 @@ if lines:
             verdict = "Not spam"
         if args.split:
             groups[verdict].append(text)
-        if args.csv:
-            reasons = ", ".join(detector.reasons(text.strip()))
-            rows.append((number, text, format_score(score), verdict, reasons))
+        if args.csv or args.json:
+            rows.append((number, text, score, verdict, detector.reasons(text.strip())))
 
 if args.split:
     args.split.mkdir(parents=True, exist_ok=True)
@@ -82,7 +83,21 @@ if args.csv:
     with open(args.csv, "w", encoding="utf-8", newline="") as file:
         writer = csv.writer(file)
         writer.writerow(["line", "message", "score", "verdict", "reasons"])
-        writer.writerows(rows)
+        for number, text, score, verdict, reasons in rows:
+            writer.writerow([number, text, format_score(score), verdict, ", ".join(reasons)])
+
+if args.json:
+    with open(args.json, "w", encoding="utf-8") as file:
+        for number, text, score, verdict, reasons in rows:
+            row = {
+                "line": number,
+                "message": text,
+                "score": float(score),
+                "verdict": verdict,
+                "reasons": reasons,
+                "category": scam_category(text) if verdict == "Spam" else None,
+            }
+            print(json.dumps(row, ensure_ascii=False), file=file)
 
 for score, display, text in sorted(spam, reverse=True):
     print(f"{format_score(score)}  {display}")

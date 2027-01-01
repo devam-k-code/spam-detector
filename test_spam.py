@@ -1,4 +1,5 @@
 import csv
+import json
 import runpy
 import subprocess
 import sys
@@ -265,6 +266,30 @@ def test_scan_csv(tmp_path, monkeypatch):
             ["3", "claim £500", "0.95", "Spam", "claim, money"],
             ["4", "maybe", "0.70", "Not sure", ""],
         ]
+
+
+def test_scan_json(tmp_path, monkeypatch):
+    path = tmp_path / "backup.xml"
+    output = tmp_path / "results.jsonl"
+    path.write_text(
+        '<smses><sms type="1" body=" Café "/><sms type="2" body="sent"/>'
+        '<sms type="1" body="You won&#10;£500"/></smses>', encoding="utf-8"
+    )
+    detector = SpamDetector()
+    detector.limit = 0.70
+    monkeypatch.setattr(SpamDetector, "fit", lambda self, texts, labels: detector)
+    monkeypatch.setattr(detector, "score", lambda texts: [0.12, 0.95])
+    monkeypatch.setattr(detector, "reasons", lambda text: ["won"] if "won" in text else [])
+    monkeypatch.setattr(sys, "argv", ["scan.py", "--sms-backup", str(path), "--json", str(output)])
+    runpy.run_path("scan.py")
+    data = output.read_text(encoding="utf-8")
+    assert "Café" in data
+    assert [json.loads(line) for line in data.splitlines()] == [
+        {"line": 1, "message": " Café ", "score": 0.12, "verdict": "Not spam",
+         "reasons": [], "category": None},
+        {"line": 3, "message": "You won\n£500", "score": 0.95, "verdict": "Spam",
+         "reasons": ["won"], "category": "prize"},
+    ]
 
 
 def test_training_sizes(monkeypatch, capsys):
