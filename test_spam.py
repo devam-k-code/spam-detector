@@ -321,6 +321,29 @@ def test_by_source(tmp_path, monkeypatch, capsys):
     ]
 
 
+def test_transfer(tmp_path, monkeypatch, capsys):
+    import data
+    import evaluate
+
+    monkeypatch.setattr(data, "DATA", tmp_path)
+    (tmp_path / "sms.tsv").write_text("spam\tCall 123\nham\tLunch\n", encoding="utf-8")
+    (tmp_path / "newer.tsv").write_text(
+        "ham\tLUNCH\nspam\tCall 456\nspam\tPrize\nham\tHome\nham\tDinner\n", encoding="utf-8")
+
+    class Detector:
+        def fit(self, texts, labels):
+            assert list(texts) == ["Call 123", "Lunch"]
+            return self
+
+        def is_spam(self, texts):
+            return np.isin(texts, ["Prize", "Home"])
+
+    monkeypatch.setattr(evaluate, "SpamDetector", Detector)
+    monkeypatch.setattr(sys, "argv", ["evaluate.py", "--transfer"])
+    evaluate.main()
+    assert "caught 1/1 spam, flagged 1/2 normal messages, excluded 2" in capsys.readouterr().out
+
+
 def test_thresholds(monkeypatch, capsys):
     import evaluate
 

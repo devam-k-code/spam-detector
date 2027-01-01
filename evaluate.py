@@ -74,9 +74,26 @@ def main():
     options = parser.add_mutually_exclusive_group()
     options.add_argument("--thresholds", action="store_true")
     options.add_argument("--by-source", action="store_true")
+    options.add_argument("--transfer", action="store_true")
     options.add_argument("--errors", metavar="FILE")
     args, _ = parser.parse_known_args()
     texts, is_spam = load_real()
+    if args.transfer:
+        train, labels = load("sms.tsv")
+        split = len(train)
+        groups = group_similar(texts)
+        keep = ~np.isin(groups[split:], groups[:split])
+        newer = texts[split:][keep]
+        spam = is_spam[split:][keep]
+        # Count exact copies too, since load_real already removed them.
+        excluded = len(load("newer.tsv")[0]) - len(newer)
+        flagged = np.zeros(len(newer), dtype=bool)
+        if len(newer):
+            flagged = SpamDetector().fit(train, labels).is_spam(newer)
+        print(f"sms.tsv -> newer.tsv: caught {flagged[spam].sum()}/{spam.sum()} spam, "
+              f"flagged {flagged[~spam].sum()}/{(~spam).sum()} normal messages, "
+              f"excluded {excluded}")
+        return
     extra = load("made_up.tsv")
     print(f"{len(texts)} real messages, {is_spam.sum()} spam")
     if args.thresholds:
