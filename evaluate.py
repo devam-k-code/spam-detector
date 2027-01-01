@@ -74,6 +74,7 @@ def main():
     options = parser.add_mutually_exclusive_group()
     options.add_argument("--thresholds", action="store_true")
     options.add_argument("--by-source", action="store_true")
+    options.add_argument("--by-length", action="store_true")
     options.add_argument("--transfer", action="store_true")
     options.add_argument("--errors", metavar="FILE")
     args, _ = parser.parse_known_args()
@@ -103,6 +104,16 @@ def main():
                   f"flagged {flagged[~is_spam].sum()}/{(~is_spam).sum()} normal messages")
         return
     word_list, bayes, detector, smaller = test_real(texts, is_spam, *extra, errors=args.errors)
+    if args.by_length:
+        lengths = np.array([len(text) for text in texts])
+        for name, rows in (("1-40", (lengths >= 1) & (lengths <= 40)),
+                           ("41-160", (lengths > 40) & (lengths <= 160)),
+                           ("over 160", lengths > 160)):
+            spam = is_spam[rows]
+            flagged = detector[rows]
+            print(f"{name} characters (n={len(spam)}): caught {flagged[spam].sum()}/{spam.sum()} spam, "
+                  f"flagged {flagged[~spam].sum()}/{(~spam).sum()} normal messages")
+        return
     if args.by_source:
         # load_real keeps the first copy in file order.
         split = len(load("sms.tsv")[0])

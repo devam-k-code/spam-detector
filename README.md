@@ -102,6 +102,8 @@ Run `python evaluate.py --thresholds` to compare false alarm targets of 1 in 100
 
 Run `python evaluate.py --by-source` to see scams caught and false alarms for each file. Messages in both files count only in `sms.tsv`.
 
+Run `python evaluate.py --by-length` to see how many messages were tested, scams caught and false alarms for each length range (1–40, 41–160 and over 160 characters).
+
 Run `python evaluate.py --transfer` to train only on `sms.tsv` and test on `newer.tsv`. It shows scams caught, false alarms and how many newer messages it left out because they matched or closely resembled training messages.
 
 Run the tests:

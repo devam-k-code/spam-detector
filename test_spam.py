@@ -321,6 +321,26 @@ def test_by_source(tmp_path, monkeypatch, capsys):
     ]
 
 
+def test_by_length(monkeypatch, capsys):
+    import evaluate
+
+    texts = np.array(["£" * n for n in (1, 40, 41, 160, 161)])
+    labels = np.array([True, False, True, False, True])
+    monkeypatch.setattr(evaluate, "load_real", lambda: (texts, labels))
+
+    def predictions(texts, labels, *extra, errors=None):
+        return None, None, np.array([True, False, False, True, True]), {}
+
+    monkeypatch.setattr(evaluate, "test_real", predictions)
+    monkeypatch.setattr(sys, "argv", ["evaluate.py", "--by-length"])
+    evaluate.main()
+    assert capsys.readouterr().out.splitlines()[-3:] == [
+        "1-40 characters (n=2): caught 1/1 spam, flagged 0/1 normal messages",
+        "41-160 characters (n=2): caught 0/1 spam, flagged 1/1 normal messages",
+        "over 160 characters (n=1): caught 1/1 spam, flagged 0/0 normal messages",
+    ]
+
+
 def test_transfer(tmp_path, monkeypatch, capsys):
     import data
     import evaluate
