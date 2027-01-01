@@ -122,6 +122,22 @@ def test_scan(tmp_path, monkeypatch, capsys):
     assert capsys.readouterr().out == "0.95  claim £500\n0.81  free gift\nSpam: 2\n"
 
 
+def test_scan_explain(tmp_path, monkeypatch, capsys):
+    path = tmp_path / "messages.txt"
+    path.write_text("free gift\nParcel fee from bank\n", encoding="utf-8")
+    detector = SpamDetector()
+    detector.limit = 0.70
+    monkeypatch.setattr(SpamDetector, "fit", lambda self, texts, labels: detector)
+    monkeypatch.setattr(detector, "score", lambda texts: [0.81, 0.95])
+    monkeypatch.setattr(detector, "reasons", lambda text: text.split()[:2])
+    monkeypatch.setattr(sys, "argv", ["scan.py", str(path), "--explain"])
+    runpy.run_path("scan.py")
+    assert capsys.readouterr().out == (
+        "0.95  Parcel fee from bank\nLikely scam: delivery\nBecause of: Parcel, fee\n"
+        "0.81  free gift\nBecause of: free, gift\nSpam: 2\n"
+    )
+
+
 def test_scan_review(tmp_path, monkeypatch, capsys):
     path = tmp_path / "messages.txt"
     path.write_text("call me\n\nfree gift\nsee you later\nnew number\n", encoding="utf-8")

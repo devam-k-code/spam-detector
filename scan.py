@@ -4,11 +4,13 @@ import xml.etree.ElementTree as ET
 from datetime import UTC, datetime
 
 from data import load
+from explain import explain
 from model import SpamDetector, format_score
 
 parser = argparse.ArgumentParser()
 parser.add_argument("messages")
 parser.add_argument("--csv")
+parser.add_argument("--explain", action="store_true")
 parser.add_argument("--review", action="store_true")
 parser.add_argument("--sms-backup", action="store_true")
 args = parser.parse_args()
@@ -37,7 +39,7 @@ if lines:
     detector = SpamDetector().fit(*load("sms.tsv", "newer.tsv", "made_up.tsv"))
     for (number, text, prefix), score in zip(lines, detector.score(messages)):
         if score > detector.limit:
-            spam.append((score, prefix + text.strip()))
+            spam.append((score, prefix + text.strip(), text.strip()))
             verdict = "Spam"
         elif score >= detector.limit - 0.10:
             verdict = "Not sure"
@@ -55,8 +57,10 @@ if args.csv:
         writer.writerow(["line", "message", "score", "verdict", "reasons"])
         writer.writerows(rows)
 
-for score, text in sorted(spam, reverse=True):
-    print(f"{format_score(score)}  {text}")
+for score, display, text in sorted(spam, reverse=True):
+    print(f"{format_score(score)}  {display}")
+    if args.explain:
+        explain(text, detector.reasons(text))
 print(f"Spam: {len(spam)}")
 if args.review:
     print(f"\nNot sure: {len(review)}")
