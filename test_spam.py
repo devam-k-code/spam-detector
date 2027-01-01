@@ -74,6 +74,21 @@ def test_check_why_not(monkeypatch, capsys):
     ]
 
 
+def test_check_similar(monkeypatch, capsys):
+    texts = ["home today", "win home today", "win", "win home", "win!"]
+    labels = [False, True, True, False, True]
+    monkeypatch.setattr("data.load", lambda *files: (texts, labels))
+    monkeypatch.setattr("model.find_limit", lambda texts, labels: 0.70)
+    monkeypatch.setattr(sys, "argv", ["check.py", "--similar", "win"])
+    runpy.run_path("check.py")
+    lines = capsys.readouterr().out.split("Similar messages:\n")[1].splitlines()
+    assert [line.split(" ", 1)[1] for line in lines] == [
+        "spam win!", "ham win home", "spam win home today",
+    ]
+    scores = [float(line.split()[0]) for line in lines]
+    assert 1.0 == scores[0] > scores[1] > scores[2] > 0
+
+
 def test_check_just_below_limit(monkeypatch, capsys):
     detector = SpamDetector()
     detector.limit = 0.70
