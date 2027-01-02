@@ -2,6 +2,7 @@ import argparse
 import csv
 import json
 import xml.etree.ElementTree as ET
+from collections import Counter
 from datetime import UTC, date, datetime
 from pathlib import Path
 
@@ -17,6 +18,7 @@ parser.add_argument("--split", type=Path, metavar="DIR")
 parser.add_argument("--explain", action="store_true")
 parser.add_argument("--review", action="store_true")
 parser.add_argument("--sms-backup", action="store_true")
+parser.add_argument("--monthly", action="store_true")
 parser.add_argument("--since", type=date.fromisoformat, metavar="YYYY-MM-DD")
 parser.add_argument("--until", type=date.fromisoformat, metavar="YYYY-MM-DD")
 args = parser.parse_args()
@@ -26,6 +28,10 @@ if (args.since or args.until) and not args.sms_backup:
 if args.since and args.until and args.since > args.until:
     parser.error("--since cannot be after --until")
 
+if args.monthly and not args.sms_backup:
+    parser.error("--monthly requires --sms-backup")
+
+months = {}
 if args.sms_backup:
     lines = []
     for i, sms in enumerate(ET.parse(args.messages).findall("sms"), 1):
@@ -33,12 +39,14 @@ if args.sms_backup:
         if sms.get("type") != "1" or not body.strip():
             continue
         stamp = sms.get("date", "")
-        if args.since or args.until:
-            if not stamp.isdecimal():
-                continue
+        if (args.since or args.until or args.monthly) and stamp.isdecimal():
             day = datetime.fromtimestamp(int(stamp) // 1000, UTC).date()
             if (args.since and day < args.since) or (args.until and day > args.until):
                 continue
+            if args.monthly:
+                months[i] = day.strftime("%Y-%m")
+        elif args.since or args.until:
+            continue
         display = sms.get("readable_date")
         if not display or display == "null":
             display = stamp
@@ -52,6 +60,7 @@ else:
 spam = []
 review = []
 rows = []
+monthly = {}
 groups = {"Spam": [], "Not sure": [], "Not spam": []}
 if lines:
     messages = [text.strip() for _, text, _ in lines]
@@ -66,6 +75,9 @@ if lines:
                 review.append((score, number, prefix + text.strip()))
         else:
             verdict = "Not spam"
+        if number in months:
+            counts = monthly.setdefault(months[number], Counter())
+            counts[verdict] += 1
         if args.split:
             groups[verdict].append(text)
         if args.csv or args.json:
@@ -108,3 +120,10 @@ if args.review:
     print(f"\nNot sure: {len(review)}")
     for score, number, text in sorted(review, key=lambda row: row[0], reverse=True):
         print(f"{format_score(score)}  line {number}  {text}")
+
+if args.monthly:
+    print("\nMonth (UTC)  Received  Spam  Not sure  Spam %")
+    for month, counts in sorted(monthly.items()):
+        total = counts.total()
+        flagged = counts["Spam"]
+        print(f"{month}  {total}  {flagged}  {counts['Not sure']}  {flagged / total:.1%}")

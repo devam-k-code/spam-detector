@@ -248,6 +248,30 @@ def test_scan_sms_dates(tmp_path, monkeypatch, capsys):
         ]
 
 
+def test_scan_monthly(tmp_path, monkeypatch, capsys):
+    path = tmp_path / "backup.xml"
+    path.write_text(
+        '<smses>'
+        '<sms type="1" date="1704067200000" readable_date="Dec 31, 2023" body="maybe"/>'
+        '<sms type="1" date="1704067199999" body="prize"/>'
+        '<sms type="1" date="1704067199000" body="hello"/>'
+        '<sms type="2" date="1704067200000" body="prize"/>'
+        '</smses>', encoding="utf-8"
+    )
+    scores = {"maybe": 0.65, "prize": 0.95, "hello": 0.10}
+    detector = SpamDetector()
+    detector.limit = 0.70
+    monkeypatch.setattr(SpamDetector, "fit", lambda self, texts, labels: detector)
+    monkeypatch.setattr(detector, "score", lambda texts: [scores[t] for t in texts])
+    monkeypatch.setattr(sys, "argv", ["scan.py", "--sms-backup", str(path), "--monthly"])
+    runpy.run_path("scan.py")
+    assert capsys.readouterr().out.splitlines()[-3:] == [
+        "Month (UTC)  Received  Spam  Not sure  Spam %",
+        "2023-12  2  1  0  50.0%",
+        "2024-01  1  0  1  0.0%",
+    ]
+
+
 def test_scan_split(tmp_path, monkeypatch):
     path = tmp_path / "messages.txt"
     output = tmp_path / "sorted"
