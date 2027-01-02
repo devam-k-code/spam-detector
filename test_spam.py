@@ -419,6 +419,33 @@ def test_transfer(tmp_path, monkeypatch, capsys):
     assert "caught 1/1 spam, flagged 1/2 normal messages, excluded 2" in capsys.readouterr().out
 
 
+def test_evaluation_review(monkeypatch, capsys):
+    import evaluate
+
+    texts = np.array(list("abcdefghij"))
+    labels = np.array([True] * 5 + [False] * 5)
+    scores = dict(zip(texts, [.9, .65, .7, .6, .2, .8, .65, .5, .3, .1]))
+
+    def fit(self, texts, labels):
+        self.limit = .7
+        return self
+
+    def score(self, texts):
+        return np.array([scores[t] for t in texts])
+
+    monkeypatch.setattr(evaluate, "load_real", lambda: (texts, labels))
+    monkeypatch.setattr(SpamDetector, "fit", fit)
+    monkeypatch.setattr(SpamDetector, "score", score)
+    monkeypatch.setattr(sys, "argv", ["evaluate.py", "--review"])
+    evaluate.main()
+    assert capsys.readouterr().out.splitlines()[-4:] == [
+        "Spam: scams 1, normal messages 1",
+        "Not sure: scams 3, normal messages 1",
+        "Not spam: scams 1, normal messages 3",
+        "Extra scams a reviewer could catch: 3",
+    ]
+
+
 def test_thresholds(monkeypatch, capsys):
     import evaluate
 

@@ -20,11 +20,14 @@ def show(name, is_spam, flagged):
     print(f"{name:32} caught {caught:6.1%}   false alarms {false_alarms:6.2%}")
 
 
-def test_real(texts, is_spam, extra_texts, extra_is_spam, thresholds=False, errors=None):
+def test_real(texts, is_spam, extra_texts, extra_is_spam, thresholds=False, errors=None,
+              review=False):
     # split into 5 parts, test on each part after training on the other 4
     word_list = np.array([bool(SPAM_WORDS & set(text.lower().split())) for text in texts])
     bayes = np.zeros(len(texts), dtype=bool)
     detector = np.zeros(len(texts), dtype=bool)
+    if review:
+        unsure = np.zeros(len(texts), dtype=bool)
     if errors:
         scores = np.zeros(len(texts))
         limits = np.zeros(len(texts))
@@ -36,6 +39,12 @@ def test_real(texts, is_spam, extra_texts, extra_is_spam, thresholds=False, erro
     for train, test in split.split(texts, is_spam, group_similar(texts)):
         train_texts = np.append(texts[train], extra_texts)
         train_is_spam = np.append(is_spam[train], extra_is_spam)
+        if review:
+            model = SpamDetector().fit(train_texts, train_is_spam)
+            scores = model.score(texts[test])
+            detector[test] = scores > model.limit
+            unsure[test] = ~detector[test] & (scores >= model.limit - 0.10)
+            continue
         if thresholds:
             normal = normal_scores(train_texts, train_is_spam)
             model = make_model().fit(train_texts, train_is_spam)
@@ -58,6 +67,8 @@ def test_real(texts, is_spam, extra_texts, extra_is_spam, thresholds=False, erro
             sample = order[:size]
             model = SpamDetector().fit(train_texts[sample], train_is_spam[sample])
             flagged[test] = model.is_spam(texts[test])
+    if review:
+        return detector, unsure
     if thresholds:
         return results
     if errors:
@@ -73,6 +84,7 @@ def main():
     parser = argparse.ArgumentParser()
     options = parser.add_mutually_exclusive_group()
     options.add_argument("--thresholds", action="store_true")
+    options.add_argument("--review", action="store_true")
     options.add_argument("--by-source", action="store_true")
     options.add_argument("--by-length", action="store_true")
     options.add_argument("--transfer", action="store_true")
@@ -97,6 +109,13 @@ def main():
         return
     extra = load("made_up.tsv")
     print(f"{len(texts)} real messages, {is_spam.sum()} spam")
+    if args.review:
+        flagged, unsure = test_real(texts, is_spam, *extra, review=True)
+        for name, rows in (("Spam", flagged), ("Not sure", unsure),
+                           ("Not spam", ~(flagged | unsure))):
+            print(f"{name}: scams {rows[is_spam].sum()}, normal messages {rows[~is_spam].sum()}")
+        print(f"Extra scams a reviewer could catch: {unsure[is_spam].sum()}")
+        return
     if args.thresholds:
         print("False alarm targets:")
         for n, flagged in test_real(texts, is_spam, *extra, thresholds=True).items():

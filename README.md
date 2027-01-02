@@ -104,6 +104,8 @@ It also compares training on 500, 1,000 and 2,500 messages per fold with using a
 
 Run `python evaluate.py --errors mistakes.csv` to save every missed scam and false alarm from the real messages. Each row has the message, its label (spam or ham), its score and the limit used in its test fold.
 
+Run `python evaluate.py --review` to see how many scams and normal messages got each verdict. It shows how many more scams you could catch by checking the `Not sure` messages.
+
 Run `python evaluate.py --thresholds` to compare false alarm targets of 1 in 100, 500 and 1,000 normal messages. It uses the same test scores each time. The actual false alarm rate can differ from the target.
 
 Run `python evaluate.py --by-source` to see scams caught and false alarms for each file. Messages in both files count only in `sms.tsv`.
