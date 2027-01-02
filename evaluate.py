@@ -36,9 +36,12 @@ def test_real(texts, is_spam, extra_texts, extra_is_spam, thresholds=False, erro
     split = StratifiedGroupKFold(5, shuffle=True, random_state=1)
     if thresholds:
         results = {n: np.zeros(len(texts), dtype=bool) for n in (100, 500, 1000)}
-    for train, test in split.split(texts, is_spam, group_similar(texts)):
-        train_texts = np.append(texts[train], extra_texts)
-        train_is_spam = np.append(is_spam[train], extra_is_spam)
+    groups = group_similar(np.append(texts, extra_texts))
+    extra_groups = groups[len(texts):]
+    for train, test in split.split(texts, is_spam, groups[:len(texts)]):
+        keep = ~np.isin(extra_groups, groups[test])
+        train_texts = np.append(texts[train], extra_texts[keep])
+        train_is_spam = np.append(is_spam[train], extra_is_spam[keep])
         if review:
             model = SpamDetector().fit(train_texts, train_is_spam)
             scores = model.score(texts[test])

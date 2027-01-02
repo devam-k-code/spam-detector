@@ -307,6 +307,28 @@ def test_scan_json(tmp_path, monkeypatch):
     ]
 
 
+def test_made_up_copy_is_left_out_only_in_the_matching_fold(monkeypatch):
+    import evaluate
+
+    texts = np.array(["You won a prize, call 09061701461 now", "Offer", "Cash", "Claim", "Free",
+                      "Lunch", "Home", "School", "Train", "Dinner"])
+    labels = np.array([True] * 5 + [False] * 5)
+    copy = "You won a prize, call 08712345678 now"
+
+    def fit(self, train, labels):
+        self.limit = 0.5
+        self.saw_copy = copy in train
+        return self
+
+    def score(self, test):
+        assert self.saw_copy == (texts[0] not in test)
+        return np.zeros(len(test))
+
+    monkeypatch.setattr(SpamDetector, "fit", fit)
+    monkeypatch.setattr(SpamDetector, "score", score)
+    evaluate.test_real(texts, labels, np.array([copy]), np.array([True]), review=True)
+
+
 def test_training_sizes(monkeypatch, capsys):
     def fit(self, texts, labels):
         self.size = len(texts)
